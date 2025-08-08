@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>QR Code Scanner App</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    body {
+      background-color: #4c6987;
+      color: white;
+      text-align: center;
+      font-family: Arial, sans-serif;
+    }
+
+    h1 {
+      font-size: 50px;
+      margin-top: 20px;
+    }
+
+    #reader {
+      margin: 20px auto;
+      width: 600px;
+      max-width: 90%;
+      display: none;
+    }
+
+    .upload-box {
+      border: 2px solid white;
+      padding: 20px;
+      margin: 30px auto;
+      width: 80%;
+      max-width: 600px;
+      border-radius: 10px;
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .upload-box label {
+      display: inline-block;
+      padding: 10px 20px;
+      background-color: white;
+      color: darkgreen;
+      font-weight: bold;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .upload-box input[type="file"] {
+      display: none;
+    }
+
+    .upload-text {
+      margin-top: 10px;
+      font-size: 18px;
+      color: white;
+    }
+
+    #camera-button {
+      padding: 12px 24px;
+      font-size: 18px;
+      background-color: white;
+      color: #060506;
+      font-weight: bold;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+
+    #scan-result-box {
+      border: 2px solid white;
+      padding: 20px;
+      margin: 30px auto 10px;
+      width: 80%;
+      max-width: 600px;
+      border-radius: 10px;
+      background-color: rgba(255, 255, 255, 0.1);
+      font-size: 18px;
+      color: white;
+      min-height: 40px;
+      word-break: break-word;
+    }
+
+    #scan-result-box a {
+      color: #aaf;
+      text-decoration: underline;
+      word-break: break-all;
+    }
+
+    #copy-button {
+      display: inline-block;
+      background-color: white;
+      color: #060506;
+      font-weight: bold;
+      border: none;
+      border-radius: 5px;
+      padding: 8px 16px;
+      cursor: pointer;
+      font-size: 16px;
+      margin-bottom: 30px;
+      user-select: none;
+      transition: background-color 0.3s ease;
+    }
+
+    #copy-button:disabled {
+      background-color: #ccc;
+      color: #666;
+      cursor: not-allowed;
+    }
+
+    #copy-button:not(:disabled):hover {
+      background-color: #e6e6e6;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Scan an Image File</h1>
+
+  <div class="upload-box">
+    <label for="file-input">Choose Image</label>
+    <input type="file" id="file-input" accept="image/*" />
+    <div id="upload-status" class="upload-text">No Image chosen or drop an image to scan</div>
+  </div>
+
+  <button id="camera-button">Scan using Camera</button>
+
+  <div id="reader"></div>
+
+  <div id="scan-result-box">
+    Scanned data will appear here...
+  </div>
+
+  <button id="copy-button" disabled>Copy</button>
+
+  <script>
+    const resultBox = document.getElementById("scan-result-box");
+    const copyButton = document.getElementById("copy-button");
+
+    let lastScannedText = "";
+
+    function displayScannedText(text) {
+      lastScannedText = text;
+      // Enable the copy button since we have text now
+      copyButton.disabled = false;
+
+      // Check if it's a valid URL
+      const urlPattern = /^(https?:\/\/[^\s]+)$/;
+      if (urlPattern.test(text)) {
+        resultBox.innerHTML = `Scanned URL: <br><a href="${text}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+      } else {
+        resultBox.textContent = "Scanned Text: " + text;
+      }
+    }
+
+    const onScanSuccess = (text) => {
+      console.log("Scanned QR Code:", text);
+      displayScannedText(text);
+    };
+
+    const onScanError = (error) => {
+      console.warn("Scan error:", error);
+    };
+
+    const html5QrCode = new Html5Qrcode("reader");
+
+    // File input logic
+    const fileInput = document.getElementById("file-input");
+    const uploadStatus = document.getElementById("upload-status");
+
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files.length === 0) {
+        uploadStatus.textContent = "No Image chosen or drop an image to scan";
+        copyButton.disabled = true;
+        resultBox.textContent = "Scanned data will appear here...";
+        lastScannedText = "";
+        return;
+      }
+
+      const imageFile = e.target.files[0];
+      uploadStatus.textContent = "Scanning image...";
+      copyButton.disabled = true;
+      resultBox.textContent = "Scanning image...";
+
+      html5QrCode.scanFile(imageFile, true)
+        .then((text) => {
+          onScanSuccess(text);
+          uploadStatus.textContent = "Scan complete!";
+        })
+        .catch((err) => {
+          alert("Error scanning file: " + err);
+          uploadStatus.textContent = "Error scanning image.";
+          copyButton.disabled = true;
+          resultBox.textContent = "Scanned data will appear here...";
+          lastScannedText = "";
+        });
+    });
+
+    // Camera button logic
+    const cameraButton = document.getElementById("camera-button");
+    const readerDiv = document.getElementById("reader");
+
+    cameraButton.addEventListener("click", () => {
+      cameraButton.style.display = "none";
+      readerDiv.style.display = "block";
+      copyButton.disabled = true;
+      resultBox.textContent = "Scanning with camera...";
+
+      Html5Qrcode.getCameras().then((cameras) => {
+        if (cameras && cameras.length) {
+          html5QrCode.start(
+            { facingMode: "environment" },
+            {
+              fps: 20,
+              qrbox: { width: 500, height: 500 }
+            },
+            (decodedText) => {
+              onScanSuccess(decodedText);
+              // Optionally, you can stop scanning after a successful scan:
+              // html5QrCode.stop();
+            },
+            onScanError
+          );
+        } else {
+          alert("No cameras found.");
+          copyButton.disabled = true;
+          resultBox.textContent = "Scanned data will appear here...";
+          cameraButton.style.display = "inline-block";
+          readerDiv.style.display = "none";
+        }
+      }).catch((err) => {
+        console.error("Camera error:", err);
+        alert("Unable to access camera: " + err);
+        copyButton.disabled = true;
+        resultBox.textContent = "Scanned data will appear here...";
+        cameraButton.style.display = "inline-block";
+        readerDiv.style.display = "none";
+      });
+    });
+
+    // Copy button logic
+    copyButton.addEventListener("click", () => {
+      if (!lastScannedText) return;
+
+      // Copy the text to clipboard
+      navigator.clipboard.writeText(lastScannedText)
+        .then(() => {
+          copyButton.textContent = "Copied!";
+          setTimeout(() => {
+            copyButton.textContent = "Copy";
+          }, 1500);
+        })
+        .catch((err) => {
+          alert("Failed to copy: " + err);
+        });
+    });
+  </script>
+</body>
+
+</html>
+
+
+
+
+
+
+
+
+
+
+
